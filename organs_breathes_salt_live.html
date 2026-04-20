@@ -1,0 +1,629 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Organs, Breathes, Salt</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=EB+Garamond:ital,wght@0,400;0,500;1,400&family=Space+Mono:wght@400;700&display=swap');
+
+  :root {
+    --salt: #e8e4dc;
+    --brine: #a8bfc4;
+    --rust: #8b5e4a;
+    --deep: #0a0f14;
+    --fog: #c2cdd4;
+    --kelp: #2d4a3e;
+    --corrosion: #6b8f71;
+    --amber: #c4853a;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--deep);
+    color: var(--salt);
+    font-family: 'Space Mono', monospace;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.04'/%3E%3C/svg%3E");
+    pointer-events: none;
+    z-index: 1000;
+    opacity: 0.4;
+  }
+
+  header {
+    padding: 2.5rem 3rem 1.5rem;
+    border-bottom: 1px solid rgba(168,191,196,0.15);
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+  }
+
+  .title-block h1 {
+    font-family: 'EB Garamond', serif;
+    font-size: clamp(1.4rem, 3vw, 2.2rem);
+    font-weight: 400;
+    font-style: italic;
+    letter-spacing: 0.02em;
+    color: var(--salt);
+  }
+
+  .title-block .subtitle {
+    font-size: 0.6rem;
+    letter-spacing: 0.2em;
+    color: var(--brine);
+    margin-top: 0.4rem;
+    text-transform: uppercase;
+  }
+
+  .location-block {
+    text-align: right;
+    font-size: 0.6rem;
+    letter-spacing: 0.12em;
+    color: var(--brine);
+    opacity: 0.7;
+  }
+
+  .location-block .coords {
+    font-size: 0.55rem;
+    opacity: 0.5;
+    margin-top: 0.2rem;
+  }
+
+  .main {
+    display: grid;
+    grid-template-columns: 1fr 380px;
+    grid-template-rows: auto auto;
+    gap: 0;
+    min-height: calc(100vh - 100px);
+  }
+
+  .canvas-zone {
+    grid-row: 1 / 3;
+    position: relative;
+    border-right: 1px solid rgba(168,191,196,0.1);
+    overflow: hidden;
+  }
+
+  canvas { display: block; width: 100%; height: 100%; }
+
+  .data-panel {
+    padding: 2rem 2rem 1rem;
+    border-bottom: 1px solid rgba(168,191,196,0.1);
+  }
+
+  .panel-label {
+    font-size: 0.55rem;
+    letter-spacing: 0.25em;
+    text-transform: uppercase;
+    color: var(--brine);
+    opacity: 0.5;
+    margin-bottom: 1.5rem;
+  }
+
+  .weather-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1.2rem;
+  }
+
+  .weather-item .label {
+    font-size: 0.55rem;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    color: var(--brine);
+    opacity: 0.5;
+    margin-bottom: 0.3rem;
+  }
+
+  .weather-item .value {
+    font-family: 'EB Garamond', serif;
+    font-size: 1.8rem;
+    font-weight: 400;
+    line-height: 1;
+    color: var(--salt);
+  }
+
+  .weather-item .unit {
+    font-size: 0.6rem;
+    color: var(--brine);
+    opacity: 0.6;
+    margin-left: 0.2rem;
+  }
+
+  .weather-item .bar-bg {
+    height: 1px;
+    background: rgba(168,191,196,0.1);
+    margin-top: 0.5rem;
+    position: relative;
+  }
+
+  .weather-item .bar-fill {
+    position: absolute;
+    top: 0; left: 0;
+    height: 1px;
+    background: var(--brine);
+    transition: width 3s cubic-bezier(0.4,0,0.2,1);
+  }
+
+  .compass-row {
+    margin-top: 1.5rem;
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+  }
+
+  .compass {
+    width: 44px; height: 44px;
+    border: 1px solid rgba(168,191,196,0.2);
+    border-radius: 50%;
+    position: relative;
+    flex-shrink: 0;
+  }
+
+  .compass-needle {
+    position: absolute;
+    width: 1px; height: 40%;
+    background: var(--amber);
+    top: 10%; left: 50%;
+    transform-origin: bottom center;
+    transform: translateX(-50%) rotate(0deg);
+    transition: transform 3s cubic-bezier(0.4,0,0.2,1);
+  }
+
+  .compass-needle::after {
+    content: '';
+    position: absolute;
+    top: -3px; left: -3px;
+    width: 7px; height: 7px;
+    background: var(--amber);
+    border-radius: 50%;
+  }
+
+  .wind-text .label { font-size: 0.55rem; letter-spacing: 0.15em; text-transform: uppercase; color: var(--brine); opacity: 0.5; }
+  .wind-text .dir { font-family: 'EB Garamond', serif; font-size: 1.3rem; }
+
+  .mapping-panel { padding: 1.5rem 2rem 2rem; }
+
+  .mapping-item {
+    display: flex;
+    align-items: baseline;
+    gap: 0.8rem;
+    margin-bottom: 1.1rem;
+    position: relative;
+  }
+
+  .mapping-item::before {
+    content: '';
+    position: absolute;
+    left: 0; bottom: -0.55rem;
+    width: 100%; height: 1px;
+    background: rgba(168,191,196,0.06);
+  }
+
+  .mapping-source { font-size: 0.58rem; letter-spacing: 0.1em; color: var(--brine); opacity: 0.5; width: 80px; flex-shrink: 0; }
+  .mapping-arrow { font-size: 0.5rem; color: var(--brine); opacity: 0.3; flex-shrink: 0; }
+  .mapping-target { font-size: 0.62rem; letter-spacing: 0.06em; color: var(--salt); opacity: 0.7; flex: 1; }
+  .mapping-val { font-family: 'EB Garamond', serif; font-size: 1rem; color: var(--amber); min-width: 60px; text-align: right; }
+
+  .doctor-alert {
+    margin: 0 2rem 1.5rem;
+    padding: 0.8rem 1rem;
+    border: 1px solid rgba(196,133,58,0.3);
+    background: rgba(196,133,58,0.05);
+    display: none;
+    align-items: center;
+    gap: 0.8rem;
+  }
+
+  .doctor-alert.active { display: flex; }
+
+  .doctor-dot {
+    width: 6px; height: 6px;
+    background: var(--amber);
+    border-radius: 50%;
+    animation: pulse 1.4s ease-in-out infinite;
+    flex-shrink: 0;
+  }
+
+  @keyframes pulse {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.4; transform: scale(0.6); }
+  }
+
+  .doctor-text { font-size: 0.58rem; letter-spacing: 0.1em; color: var(--amber); opacity: 0.8; }
+
+  .status-bar {
+    position: fixed;
+    bottom: 0; left: 0; right: 0;
+    padding: 0.6rem 3rem;
+    border-top: 1px solid rgba(168,191,196,0.08);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    background: rgba(10,15,20,0.95);
+    backdrop-filter: blur(10px);
+    z-index: 100;
+  }
+
+  .status-left { display: flex; align-items: center; gap: 1.5rem; }
+  .status-dot { width: 5px; height: 5px; background: var(--corrosion); border-radius: 50%; animation: pulse 2s ease-in-out infinite; }
+  .status-text { font-size: 0.55rem; letter-spacing: 0.15em; color: var(--brine); opacity: 0.4; }
+  .api-note { font-size: 0.5rem; letter-spacing: 0.1em; color: var(--brine); opacity: 0.25; }
+
+  .loading-overlay {
+    position: absolute; inset: 0;
+    display: flex; align-items: center; justify-content: center;
+    background: var(--deep);
+    z-index: 10;
+    transition: opacity 1s;
+  }
+
+  .loading-overlay.hidden { opacity: 0; pointer-events: none; }
+
+  .loading-text {
+    font-family: 'EB Garamond', serif;
+    font-size: 1rem; font-style: italic;
+    color: var(--brine); opacity: 0.4;
+    letter-spacing: 0.1em;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="title-block">
+    <h1>Organs, Breathes, Salt</h1>
+    <div class="subtitle">Fremantle Weather → Sound Parameter Mapping · JSUK Han</div>
+  </div>
+  <div class="location-block">
+    <div>Vessel / Naval Store, Fremantle WA</div>
+    <div class="coords">32°3'S · 115°44'E</div>
+  </div>
+</header>
+
+<div class="main">
+
+  <div class="canvas-zone">
+    <div class="loading-overlay" id="loadingOverlay">
+      <div class="loading-text">reading the air…</div>
+    </div>
+    <canvas id="mainCanvas"></canvas>
+  </div>
+
+  <div class="data-panel">
+    <div class="panel-label">Live Atmospheric Conditions · Fremantle</div>
+    <div class="weather-grid">
+      <div class="weather-item">
+        <div class="label">Wind Speed</div>
+        <div class="value" id="windSpeed">—<span class="unit">km/h</span></div>
+        <div class="bar-bg"><div class="bar-fill" id="windBar" style="width:0%"></div></div>
+      </div>
+      <div class="weather-item">
+        <div class="label">Humidity</div>
+        <div class="value" id="humidity">—<span class="unit">%</span></div>
+        <div class="bar-bg"><div class="bar-fill" id="humidityBar" style="width:0%"></div></div>
+      </div>
+      <div class="weather-item">
+        <div class="label">Temperature</div>
+        <div class="value" id="temperature">—<span class="unit">°C</span></div>
+        <div class="bar-bg"><div class="bar-fill" id="tempBar" style="width:0%"></div></div>
+      </div>
+      <div class="weather-item">
+        <div class="label">Pressure</div>
+        <div class="value" id="pressure">—<span class="unit">hPa</span></div>
+        <div class="bar-bg"><div class="bar-fill" id="pressureBar" style="width:0%"></div></div>
+      </div>
+    </div>
+    <div class="compass-row">
+      <div class="compass">
+        <div class="compass-needle" id="compassNeedle"></div>
+      </div>
+      <div class="wind-text">
+        <div class="label">Wind Direction</div>
+        <div class="dir" id="windDir">—</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="doctor-alert" id="doctorAlert">
+    <div class="doctor-dot"></div>
+    <div class="doctor-text">FREMANTLE DOCTOR DETECTED · SW wind event active · peak feedback threshold triggered</div>
+  </div>
+
+  <div class="mapping-panel">
+    <div class="panel-label">→ Sound Parameter Mapping</div>
+    <div class="mapping-item">
+      <div class="mapping-source">wind speed</div>
+      <div class="mapping-arrow">→</div>
+      <div class="mapping-target">feedback gain</div>
+      <div class="mapping-val" id="mapGain">—</div>
+    </div>
+    <div class="mapping-item">
+      <div class="mapping-source">humidity</div>
+      <div class="mapping-arrow">→</div>
+      <div class="mapping-target">filter cutoff (Hz)</div>
+      <div class="mapping-val" id="mapFilter">—</div>
+    </div>
+    <div class="mapping-item">
+      <div class="mapping-source">temperature</div>
+      <div class="mapping-arrow">→</div>
+      <div class="mapping-target">delay time (ms)</div>
+      <div class="mapping-val" id="mapDelay">—</div>
+    </div>
+    <div class="mapping-item">
+      <div class="mapping-source">pressure</div>
+      <div class="mapping-arrow">→</div>
+      <div class="mapping-target">reverb size</div>
+      <div class="mapping-val" id="mapReverb">—</div>
+    </div>
+    <div class="mapping-item">
+      <div class="mapping-source">wind dir</div>
+      <div class="mapping-arrow">→</div>
+      <div class="mapping-target">spatial rotation (°)</div>
+      <div class="mapping-val" id="mapSpatial">—</div>
+    </div>
+  </div>
+
+</div>
+
+<div class="status-bar">
+  <div class="status-left">
+    <div class="status-dot"></div>
+    <div class="status-text" id="statusText">initialising…</div>
+  </div>
+  <div class="api-note">OpenWeatherMap API · updates every 10 min · OSC → Max/MSP</div>
+</div>
+
+<script>
+const API_KEY = 'cfca3360ecd74f977280f2e464f4a16e';
+const LAT = -32.056;
+const LON = 115.744;
+const UPDATE_INTERVAL = 600000;
+const FREMANTLE_DOCTOR_THRESHOLD = { minSpeed: 15, dirMin: 180, dirMax: 250 };
+
+const canvas = document.getElementById('mainCanvas');
+const ctx = canvas.getContext('2d');
+
+function resizeCanvas() {
+  const zone = canvas.parentElement;
+  canvas.width = zone.clientWidth;
+  canvas.height = zone.clientHeight;
+}
+resizeCanvas();
+window.addEventListener('resize', resizeCanvas);
+
+let weather = { windSpeed: 0, windDir: 0, humidity: 60, temperature: 22, pressure: 1013 };
+
+function mapRange(val, inMin, inMax, outMin, outMax) {
+  return outMin + (outMax - outMin) * Math.max(0, Math.min(1, (val - inMin) / (inMax - inMin)));
+}
+
+function computeSoundParams(w) {
+  return {
+    feedbackGain: mapRange(w.windSpeed, 0, 40, 0.0, 0.95),
+    filterCutoff: mapRange(w.humidity, 20, 100, 8000, 200),
+    delayMs: mapRange(w.temperature, 10, 45, 800, 200),
+    reverbSize: mapRange(w.pressure, 980, 1030, 1.0, 0.1),
+    spatialDeg: w.windDir
+  };
+}
+
+let particles = [];
+let time = 0;
+
+function initParticles() {
+  particles = [];
+  const count = Math.floor(canvas.width * canvas.height / 2800);
+  for (let i = 0; i < count; i++) {
+    particles.push({
+      x: Math.random() * canvas.width,
+      y: Math.random() * canvas.height,
+      size: Math.random() * 1.5 + 0.3,
+      speed: Math.random() * 0.4 + 0.1,
+      angle: Math.random() * Math.PI * 2,
+      life: Math.random(),
+      maxLife: Math.random() * 0.6 + 0.4,
+      isSalt: Math.random() < 0.15
+    });
+  }
+}
+initParticles();
+window.addEventListener('resize', initParticles);
+
+function drawFrame() {
+  const sp = computeSoundParams(weather);
+  const W = canvas.width, H = canvas.height;
+  time += 0.008;
+
+  ctx.fillStyle = `rgba(10,15,20,0.18)`;
+  ctx.fillRect(0, 0, W, H);
+
+  const cx = W * 0.5, cy = H * 0.5;
+  const breathe = Math.sin(time * 0.6) * 0.5 + 0.5;
+  const baseR = Math.min(W, H) * 0.22;
+  const rx = baseR * (1 + sp.feedbackGain * 0.4 + breathe * 0.06);
+  const ry = baseR * (1 + sp.feedbackGain * 0.25 + breathe * 0.04);
+
+  for (let r = 4; r >= 0; r--) {
+    const alpha = (0.04 - r * 0.007) * (0.5 + sp.feedbackGain * 0.5);
+    const scale = 1 + r * 0.15;
+    ctx.beginPath();
+    ctx.ellipse(cx, cy, rx * scale, ry * scale, time * 0.05, 0, Math.PI * 2);
+    ctx.strokeStyle = `rgba(168,191,196,${alpha})`;
+    ctx.lineWidth = 1;
+    ctx.stroke();
+  }
+
+  const grad = ctx.createRadialGradient(cx, cy, 0, cx, cy, rx);
+  grad.addColorStop(0, `rgba(168,191,196,${0.04 + sp.feedbackGain * 0.08})`);
+  grad.addColorStop(0.6, `rgba(45,74,62,${0.03 + sp.feedbackGain * 0.05})`);
+  grad.addColorStop(1, 'rgba(10,15,20,0)');
+  ctx.beginPath();
+  ctx.ellipse(cx, cy, rx, ry, time * 0.05, 0, Math.PI * 2);
+  ctx.fillStyle = grad;
+  ctx.fill();
+  ctx.strokeStyle = `rgba(168,191,196,${0.15 + sp.feedbackGain * 0.3})`;
+  ctx.lineWidth = 0.8;
+  ctx.stroke();
+
+  const rings = Math.floor(3 + sp.feedbackGain * 6);
+  for (let i = 0; i < rings; i++) {
+    const phase = (time * (0.3 + i * 0.08) + i * 0.6) % 1;
+    const ringR = rx * (0.5 + phase * 1.8);
+    const alpha = (1 - phase) * 0.12 * sp.feedbackGain;
+    ctx.beginPath();
+    ctx.ellipse(cx, cy, ringR, ringR * (ry / rx), time * 0.05, 0, Math.PI * 2);
+    ctx.strokeStyle = `rgba(168,191,196,${alpha})`;
+    ctx.lineWidth = 0.5;
+    ctx.stroke();
+  }
+
+  const filterAngle = mapRange(sp.filterCutoff, 200, 8000, 0, Math.PI * 2);
+  ctx.beginPath();
+  ctx.arc(cx, cy, rx * 1.25, -Math.PI / 2, -Math.PI / 2 + filterAngle);
+  ctx.strokeStyle = `rgba(107,143,113,0.4)`;
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+
+  const spatRad = (sp.spatialDeg - 90) * Math.PI / 180;
+  const lineLen = rx * 0.9;
+  ctx.beginPath();
+  ctx.moveTo(cx, cy);
+  ctx.lineTo(cx + Math.cos(spatRad) * lineLen, cy + Math.sin(spatRad) * lineLen);
+  ctx.strokeStyle = `rgba(196,133,58,0.35)`;
+  ctx.lineWidth = 0.8;
+  ctx.stroke();
+
+  const delayNorm = mapRange(sp.delayMs, 200, 800, 0, 1);
+  const pulseR = rx * (0.3 + Math.sin(time * (1 + delayNorm * 3)) * 0.1);
+  ctx.beginPath();
+  ctx.arc(cx, cy, pulseR, 0, Math.PI * 2);
+  ctx.strokeStyle = `rgba(139,94,74,${0.2 + delayNorm * 0.2})`;
+  ctx.lineWidth = 0.6;
+  ctx.stroke();
+
+  for (let p of particles) {
+    p.life += p.speed * 0.005;
+    if (p.life > p.maxLife) {
+      p.life = 0;
+      p.x = Math.random() * W;
+      p.y = Math.random() * H;
+    }
+    const windRad = (weather.windDir - 90) * Math.PI / 180;
+    const windStrength = weather.windSpeed * 0.008;
+    p.x += Math.cos(windRad) * windStrength + (Math.random() - 0.5) * 0.3;
+    p.y += Math.sin(windRad) * windStrength + (Math.random() - 0.5) * 0.3;
+    if (p.x < 0) p.x = W;
+    if (p.x > W) p.x = 0;
+    if (p.y < 0) p.y = H;
+    if (p.y > H) p.y = 0;
+
+    const alpha = Math.sin(p.life / p.maxLife * Math.PI) * (p.isSalt ? 0.7 : 0.25);
+
+    if (p.isSalt) {
+      ctx.save();
+      ctx.translate(p.x, p.y);
+      ctx.rotate(time * 0.3);
+      ctx.strokeStyle = `rgba(232,228,220,${alpha})`;
+      ctx.lineWidth = 0.8;
+      ctx.beginPath();
+      ctx.moveTo(-p.size, 0); ctx.lineTo(p.size, 0);
+      ctx.moveTo(0, -p.size); ctx.lineTo(0, p.size);
+      ctx.stroke();
+      ctx.restore();
+    } else {
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.size * 0.4, 0, Math.PI * 2);
+      ctx.fillStyle = `rgba(168,191,196,${alpha * 0.5})`;
+      ctx.fill();
+    }
+  }
+
+  const vigGrad = ctx.createRadialGradient(cx, cy, rx * 0.8, cx, cy, Math.max(W, H) * 0.8);
+  vigGrad.addColorStop(0, 'rgba(10,15,20,0)');
+  vigGrad.addColorStop(1, `rgba(10,15,20,${0.3 + (1 - sp.reverbSize) * 0.4})`);
+  ctx.fillStyle = vigGrad;
+  ctx.fillRect(0, 0, W, H);
+
+  requestAnimationFrame(drawFrame);
+}
+drawFrame();
+
+function updateUI() {
+  const w = weather;
+  const sp = computeSoundParams(w);
+
+  document.getElementById('windSpeed').innerHTML = `${Math.round(w.windSpeed)}<span class="unit">km/h</span>`;
+  document.getElementById('humidity').innerHTML = `${Math.round(w.humidity)}<span class="unit">%</span>`;
+  document.getElementById('temperature').innerHTML = `${Math.round(w.temperature)}<span class="unit">°C</span>`;
+  document.getElementById('pressure').innerHTML = `${Math.round(w.pressure)}<span class="unit">hPa</span>`;
+
+  document.getElementById('windBar').style.width = `${Math.min(100, w.windSpeed / 50 * 100)}%`;
+  document.getElementById('humidityBar').style.width = `${w.humidity}%`;
+  document.getElementById('tempBar').style.width = `${Math.min(100, (w.temperature / 45) * 100)}%`;
+  document.getElementById('pressureBar').style.width = `${Math.min(100, ((w.pressure - 980) / 50) * 100)}%`;
+
+  const dirs = ['N','NNE','NE','ENE','E','ESE','SE','SSE','S','SSW','SW','WSW','W','WNW','NW','NNW'];
+  const dirName = dirs[Math.round(w.windDir / 22.5) % 16];
+  document.getElementById('windDir').textContent = dirName;
+  document.getElementById('compassNeedle').style.transform = `translateX(-50%) rotate(${w.windDir}deg)`;
+
+  document.getElementById('mapGain').textContent = sp.feedbackGain.toFixed(3);
+  document.getElementById('mapFilter').textContent = Math.round(sp.filterCutoff) + ' Hz';
+  document.getElementById('mapDelay').textContent = Math.round(sp.delayMs) + ' ms';
+  document.getElementById('mapReverb').textContent = sp.reverbSize.toFixed(2);
+  document.getElementById('mapSpatial').textContent = Math.round(sp.spatialDeg) + '°';
+
+  const isDoctor = w.windSpeed >= FREMANTLE_DOCTOR_THRESHOLD.minSpeed
+    && w.windDir >= FREMANTLE_DOCTOR_THRESHOLD.dirMin
+    && w.windDir <= FREMANTLE_DOCTOR_THRESHOLD.dirMax;
+  document.getElementById('doctorAlert').classList.toggle('active', isDoctor);
+
+  const now = new Date().toLocaleTimeString('en-AU', { hour: '2-digit', minute: '2-digit' });
+  document.getElementById('statusText').textContent = `last updated ${now} · Fremantle, WA`;
+}
+
+async function fetchWeather() {
+  try {
+    const url = `https://api.openweathermap.org/data/2.5/weather?lat=${LAT}&lon=${LON}&appid=${API_KEY}&units=metric`;
+    const res = await fetch(url);
+    const data = await res.json();
+    if (data.cod !== 200) throw new Error(data.message);
+    weather.windSpeed = (data.wind.speed || 0) * 3.6;
+    weather.windDir = data.wind.deg || 0;
+    weather.humidity = data.main.humidity;
+    weather.temperature = data.main.temp;
+    weather.pressure = data.main.pressure;
+    document.getElementById('loadingOverlay').classList.add('hidden');
+    updateUI();
+  } catch (e) {
+    console.warn('API fetch failed:', e);
+    useDemoData();
+  }
+}
+
+function useDemoData() {
+  weather = {
+    windSpeed: 18 + Math.sin(Date.now() / 120000) * 8,
+    windDir: 210 + Math.sin(Date.now() / 180000) * 20,
+    humidity: 65 + Math.sin(Date.now() / 90000) * 12,
+    temperature: 24 + Math.sin(Date.now() / 300000) * 4,
+    pressure: 1012 + Math.sin(Date.now() / 600000) * 5
+  };
+  document.getElementById('loadingOverlay').classList.add('hidden');
+  updateUI();
+}
+
+fetchWeather();
+setInterval(fetchWeather, UPDATE_INTERVAL);
+</script>
+</body>
+</html>
