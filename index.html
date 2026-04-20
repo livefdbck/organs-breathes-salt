@@ -10,7 +10,6 @@
   :root {
     --salt: #e8e4dc;
     --brine: #a8bfc4;
-    --rust: #8b5e4a;
     --deep: #0a0f14;
     --kelp: #2d4a3e;
     --corrosion: #6b8f71;
@@ -125,6 +124,37 @@
     margin-bottom: 1.5rem;
   }
 
+  /* current time row */
+  .time-row {
+    margin-bottom: 1.6rem;
+  }
+
+  .time-row .label {
+    font-size: 0.55rem;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    color: var(--brine);
+    opacity: 0.5;
+    margin-bottom: 0.3rem;
+  }
+
+  .time-row .time-val {
+    font-family: 'EB Garamond', serif;
+    font-size: 2rem;
+    font-weight: 400;
+    line-height: 1;
+    color: var(--salt);
+    letter-spacing: 0.04em;
+  }
+
+  .time-row .updated {
+    font-size: 0.5rem;
+    letter-spacing: 0.12em;
+    color: var(--brine);
+    opacity: 0.35;
+    margin-top: 0.3rem;
+  }
+
   .weather-grid {
     display: grid;
     grid-template-columns: 1fr 1fr;
@@ -142,17 +172,24 @@
 
   .weather-item .value {
     font-family: 'EB Garamond', serif;
-    font-size: 1.8rem;
+    font-size: 1.6rem;
     font-weight: 400;
     line-height: 1;
     color: var(--salt);
   }
 
   .weather-item .unit {
-    font-size: 0.6rem;
+    font-size: 0.55rem;
     color: var(--brine);
     opacity: 0.6;
-    margin-left: 0.2rem;
+    margin-left: 0.15rem;
+  }
+
+  .weather-item .unit-sep {
+    font-size: 0.5rem;
+    color: var(--brine);
+    opacity: 0.3;
+    margin: 0 0.2rem;
   }
 
   .weather-item .bar-bg {
@@ -285,6 +322,25 @@
 
   .loading-overlay.hidden { opacity: 0; pointer-events: none; }
 
+  /* storm flicker overlay */
+  .storm-flash {
+    position: fixed;
+    inset: 0;
+    background: rgba(232,228,220,0.08);
+    pointer-events: none;
+    z-index: 500;
+    opacity: 0;
+  }
+
+  @keyframes flicker {
+    0%   { opacity: 0; }
+    2%   { opacity: 0.7; }
+    4%   { opacity: 0.1; }
+    6%   { opacity: 0.5; }
+    8%   { opacity: 0; }
+    100% { opacity: 0; }
+  }
+
   .loading-text {
     font-family: 'EB Garamond', serif;
     font-size: 1rem; font-style: italic;
@@ -294,6 +350,8 @@
 </style>
 </head>
 <body>
+
+<div class="storm-flash" id="stormFlash"></div>
 
 <header>
   <div class="title-block">
@@ -318,28 +376,34 @@
 
   <div class="data-panel">
     <div class="panel-label">Live Atmospheric Conditions · Fremantle</div>
+
+    <!-- current time -->
+    <div class="time-row">
+      <div class="label">Current Time</div>
+      <div class="time-val" id="currentTime">—</div>
+      <div class="updated" id="lastUpdated">last updated —</div>
+    </div>
+
+    <!-- 3 weather items -->
     <div class="weather-grid">
-      <div class="weather-item">
-        <div class="label">Wind Speed</div>
-        <div class="value" id="windSpeed">—<span class="unit">km/h</span></div>
-        <div class="bar-bg"><div class="bar-fill" id="windBar" style="width:0%"></div></div>
-      </div>
-      <div class="weather-item">
-        <div class="label">Humidity</div>
-        <div class="value" id="humidity">—<span class="unit">%</span></div>
-        <div class="bar-bg"><div class="bar-fill" id="humidityBar" style="width:0%"></div></div>
-      </div>
       <div class="weather-item">
         <div class="label">Temperature</div>
         <div class="value" id="temperature">—<span class="unit">°C</span></div>
         <div class="bar-bg"><div class="bar-fill" id="tempBar" style="width:0%"></div></div>
       </div>
       <div class="weather-item">
-        <div class="label">Pressure</div>
-        <div class="value" id="pressure">—<span class="unit">hPa</span></div>
-        <div class="bar-bg"><div class="bar-fill" id="pressureBar" style="width:0%"></div></div>
+        <div class="label">Humidity</div>
+        <div class="value" id="humidity">—<span class="unit">%</span></div>
+        <div class="bar-bg"><div class="bar-fill" id="humidityBar" style="width:0%"></div></div>
+      </div>
+      <div class="weather-item" style="grid-column: 1 / -1;">
+        <div class="label">Wind Speed</div>
+        <div class="value" id="windSpeed">—</div>
+        <div class="bar-bg"><div class="bar-fill" id="windBar" style="width:0%"></div></div>
       </div>
     </div>
+
+    <!-- compass -->
     <div class="compass-row">
       <div class="compass">
         <div class="compass-needle" id="compassNeedle"></div>
@@ -397,14 +461,13 @@
     <div class="status-dot"></div>
     <div class="status-text" id="statusText">initialising…</div>
   </div>
-  <div class="api-note">OpenWeatherMap API · updates every 10 min · OSC → Max/MSP</div>
+  <div class="api-note">Open-Meteo · updates every 15 min · OSC → Max/MSP</div>
 </div>
 
 <script>
-const API_KEY = 'cfca3360ecd74f977280f2e464f4a16e';
-const LAT = -32.056;
-const LON = 115.744;
-const UPDATE_INTERVAL = 600000;
+const LAT = -32.06;
+const LON = 115.76;
+const UPDATE_INTERVAL = 900000; // 15min
 const FREMANTLE_DOCTOR_THRESHOLD = { minSpeed: 15, dirMin: 180, dirMax: 250 };
 
 const canvas = document.getElementById('mainCanvas');
@@ -416,9 +479,9 @@ function resizeCanvas() {
   canvas.height = zone.clientHeight;
 }
 resizeCanvas();
-window.addEventListener('resize', resizeCanvas);
+window.addEventListener('resize', () => { resizeCanvas(); initBoids(); });
 
-let weather = { windSpeed: 0, windDir: 0, humidity: 60, temperature: 22, pressure: 1013 };
+let weather = { windSpeedKt: 0, windSpeedKmh: 0, windSpeedMs: 0, windDir: 0, humidity: 60, temperature: 22, pressure: 1013 };
 
 function mapRange(val, inMin, inMax, outMin, outMax) {
   return outMin + (outMax - outMin) * Math.max(0, Math.min(1, (val - inMin) / (inMax - inMin)));
@@ -426,7 +489,7 @@ function mapRange(val, inMin, inMax, outMin, outMax) {
 
 function computeSoundParams(w) {
   return {
-    feedbackGain: mapRange(w.windSpeed, 0, 40, 0.0, 0.95),
+    feedbackGain: mapRange(w.windSpeedKt, 0, 22, 0.0, 0.95),
     filterCutoff: mapRange(w.humidity, 20, 100, 8000, 200),
     delayMs: mapRange(w.temperature, 10, 45, 800, 200),
     reverbSize: mapRange(w.pressure, 980, 1030, 1.0, 0.1),
@@ -434,213 +497,314 @@ function computeSoundParams(w) {
   };
 }
 
-let particles = [];
-let time = 0;
+// live clock
+function tickClock() {
+  const now = new Date();
+  document.getElementById('currentTime').textContent =
+    now.toLocaleTimeString('en-AU', { hour: 'numeric', minute: '2-digit', hour12: true }).toLowerCase();
+}
+tickClock();
+setInterval(tickClock, 10000);
 
-function initParticles() {
-  particles = [];
-  const count = Math.floor(canvas.width * canvas.height / 2800);
-  for (let i = 0; i < count; i++) {
-    particles.push({
-      x: Math.random() * canvas.width,
-      y: Math.random() * canvas.height,
-      size: Math.random() * 1.5 + 0.3,
-      speed: Math.random() * 0.4 + 0.1,
-      angle: Math.random() * Math.PI * 2,
-      life: Math.random(),
-      maxLife: Math.random() * 0.6 + 0.4,
-      isSalt: Math.random() < 0.15
-    });
+// ─── BOIDS ────────────────────────────────────────────────
+const BOID_COUNT = 120;
+const PERCEPTION = 60;
+const MAX_SPEED = 2.2;
+const MAX_FORCE = 0.06;
+let boids = [];
+
+class Boid {
+  constructor(W, H) {
+    this.x = Math.random() * W;
+    this.y = Math.random() * H;
+    this.vx = (Math.random() - 0.5) * 1.5;
+    this.vy = (Math.random() - 0.5) * 1.5;
+    this.ax = 0; this.ay = 0;
+    this.size = Math.random() * 1.8 + 0.6;
+    this.isSalt = Math.random() < 0.3;
+  }
+
+  edges(W, H) {
+    if (this.x < 0) this.x = W; if (this.x > W) this.x = 0;
+    if (this.y < 0) this.y = H; if (this.y > H) this.y = 0;
+  }
+
+  flock(boids) {
+    let sepX=0,sepY=0,sepN=0, aliVx=0,aliVy=0,aliN=0, cohX=0,cohY=0,cohN=0;
+    for (let o of boids) {
+      if (o===this) continue;
+      const dx=o.x-this.x, dy=o.y-this.y;
+      const d=Math.sqrt(dx*dx+dy*dy);
+      if (d<PERCEPTION) {
+        if (d<PERCEPTION*0.4&&d>0){sepX-=dx/d;sepY-=dy/d;sepN++;}
+        aliVx+=o.vx;aliVy+=o.vy;aliN++;
+        cohX+=o.x;cohY+=o.y;cohN++;
+      }
+    }
+    const steer=(fx,fy,vx,vy,scale=1)=>{
+      const m=Math.sqrt(fx*fx+fy*fy);
+      if(m>0){fx=(fx/m)*MAX_SPEED-vx;fy=(fy/m)*MAX_SPEED-vy;}
+      return [Math.max(-MAX_FORCE,Math.min(MAX_FORCE,fx))*scale,
+              Math.max(-MAX_FORCE,Math.min(MAX_FORCE,fy))*scale];
+    };
+    if(sepN>0){const[sx,sy]=steer(sepX/sepN,sepY/sepN,this.vx,this.vy,1.5);this.ax+=sx;this.ay+=sy;}
+    if(aliN>0){const[ax,ay]=steer(aliVx/aliN,aliVy/aliN,this.vx,this.vy,1);this.ax+=ax;this.ay+=ay;}
+    if(cohN>0){const[cx2,cy2]=steer(cohX/cohN-this.x,cohY/cohN-this.y,this.vx,this.vy,0.8);this.ax+=cx2;this.ay+=cy2;}
+  }
+
+  applyWind() {
+    // boids drift in the direction wind is blowing TO (windDir + 180)
+    const flowRad = ((weather.windDir + 180) % 360) * Math.PI / 180;
+    const str = mapRange(weather.windSpeedKt, 0, 40, 0, 0.08);
+    this.ax += Math.cos(flowRad) * str;
+    this.ay += Math.sin(flowRad) * str;
+  }
+
+  update() {
+    this.vx+=this.ax; this.vy+=this.ay;
+    const sp=Math.sqrt(this.vx*this.vx+this.vy*this.vy);
+    if(sp>MAX_SPEED){this.vx=(this.vx/sp)*MAX_SPEED;this.vy=(this.vy/sp)*MAX_SPEED;}
+    this.x+=this.vx; this.y+=this.vy;
+    this.ax=0; this.ay=0;
+  }
+
+  draw(t) {
+    const alpha=0.5+Math.sin(t*1.2+this.x*0.01)*0.2;
+    if(this.isSalt){
+      ctx.save();ctx.translate(this.x,this.y);ctx.rotate(Math.atan2(this.vy,this.vx));
+      ctx.strokeStyle=`rgba(232,228,220,${alpha})`;ctx.lineWidth=0.8;
+      ctx.beginPath();ctx.moveTo(-this.size,0);ctx.lineTo(this.size,0);
+      ctx.moveTo(0,-this.size);ctx.lineTo(0,this.size);ctx.stroke();ctx.restore();
+    } else {
+      ctx.beginPath();ctx.arc(this.x,this.y,this.size*0.4,0,Math.PI*2);
+      ctx.fillStyle=`rgba(168,191,196,${alpha*0.5})`;ctx.fill();
+    }
   }
 }
-initParticles();
-window.addEventListener('resize', initParticles);
 
+function initBoids() {
+  boids=[];
+  for(let i=0;i<BOID_COUNT;i++) boids.push(new Boid(canvas.width,canvas.height));
+}
+initBoids();
+
+function drawWindArrow(cx,cy,rx) {
+  // windDir = direction wind comes FROM (meteorological)
+  // arrow points TO where wind is blowing (windDir + 180)
+  const rad = ((weather.windDir + 180) % 360) * Math.PI / 180;
+  const len=rx*0.85;
+  const ex=cx+Math.cos(rad)*len, ey=cy+Math.sin(rad)*len;
+  const angle=Math.atan2(ey-cy,ex-cx);
+  const hLen=12, hAng=0.38;
+  ctx.save();
+  ctx.strokeStyle='rgba(196,133,58,0.75)';ctx.fillStyle='rgba(196,133,58,0.75)';ctx.lineWidth=1.4;
+  ctx.beginPath();ctx.moveTo(cx,cy);ctx.lineTo(ex,ey);ctx.stroke();
+  ctx.beginPath();ctx.moveTo(ex,ey);
+  ctx.lineTo(ex-hLen*Math.cos(angle-hAng),ey-hLen*Math.sin(angle-hAng));
+  ctx.lineTo(ex-hLen*Math.cos(angle+hAng),ey-hLen*Math.sin(angle+hAng));
+  ctx.closePath();ctx.fill();
+  ctx.beginPath();ctx.arc(cx,cy,2.5,0,Math.PI*2);ctx.fill();
+  ctx.restore();
+}
+
+let time=0;
 function drawFrame() {
-  const sp = computeSoundParams(weather);
-  const W = canvas.width, H = canvas.height;
-  time += 0.008;
+  const sp=computeSoundParams(weather);
+  const W=canvas.width,H=canvas.height;
+  time+=0.008;
+  ctx.fillStyle='rgba(10,15,20,0.18)';ctx.fillRect(0,0,W,H);
+  const cx=W*0.5,cy=H*0.5;
+  const breathe=Math.sin(time*0.6)*0.5+0.5;
+  const baseR=Math.min(W,H)*0.22;
+  const rx=baseR*(1+sp.feedbackGain*0.4+breathe*0.06);
+  const ry=baseR*(1+sp.feedbackGain*0.25+breathe*0.04);
 
-  ctx.fillStyle = `rgba(10,15,20,0.18)`;
-  ctx.fillRect(0, 0, W, H);
-
-  const cx = W * 0.5, cy = H * 0.5;
-  const breathe = Math.sin(time * 0.6) * 0.5 + 0.5;
-  const baseR = Math.min(W, H) * 0.22;
-  const rx = baseR * (1 + sp.feedbackGain * 0.4 + breathe * 0.06);
-  const ry = baseR * (1 + sp.feedbackGain * 0.25 + breathe * 0.04);
-
-  for (let r = 4; r >= 0; r--) {
-    const alpha = (0.04 - r * 0.007) * (0.5 + sp.feedbackGain * 0.5);
-    const scale = 1 + r * 0.15;
-    ctx.beginPath();
-    ctx.ellipse(cx, cy, rx * scale, ry * scale, time * 0.05, 0, Math.PI * 2);
-    ctx.strokeStyle = `rgba(168,191,196,${alpha})`;
-    ctx.lineWidth = 1;
-    ctx.stroke();
+  for(let r=4;r>=0;r--){
+    ctx.beginPath();ctx.ellipse(cx,cy,rx*(1+r*0.15),ry*(1+r*0.15),time*0.05,0,Math.PI*2);
+    ctx.strokeStyle=`rgba(168,191,196,${(0.04-r*0.007)*(0.5+sp.feedbackGain*0.5)})`;
+    ctx.lineWidth=1;ctx.stroke();
   }
 
-  const grad = ctx.createRadialGradient(cx, cy, 0, cx, cy, rx);
-  grad.addColorStop(0, `rgba(168,191,196,${0.04 + sp.feedbackGain * 0.08})`);
-  grad.addColorStop(0.6, `rgba(45,74,62,${0.03 + sp.feedbackGain * 0.05})`);
-  grad.addColorStop(1, 'rgba(10,15,20,0)');
-  ctx.beginPath();
-  ctx.ellipse(cx, cy, rx, ry, time * 0.05, 0, Math.PI * 2);
-  ctx.fillStyle = grad;
-  ctx.fill();
-  ctx.strokeStyle = `rgba(168,191,196,${0.15 + sp.feedbackGain * 0.3})`;
-  ctx.lineWidth = 0.8;
-  ctx.stroke();
+  const grad=ctx.createRadialGradient(cx,cy,0,cx,cy,rx);
+  grad.addColorStop(0,`rgba(168,191,196,${0.04+sp.feedbackGain*0.08})`);
+  grad.addColorStop(0.6,`rgba(45,74,62,${0.03+sp.feedbackGain*0.05})`);
+  grad.addColorStop(1,'rgba(10,15,20,0)');
+  ctx.beginPath();ctx.ellipse(cx,cy,rx,ry,time*0.05,0,Math.PI*2);
+  ctx.fillStyle=grad;ctx.fill();
+  ctx.strokeStyle=`rgba(168,191,196,${0.15+sp.feedbackGain*0.3})`;ctx.lineWidth=0.8;ctx.stroke();
 
-  const rings = Math.floor(3 + sp.feedbackGain * 6);
-  for (let i = 0; i < rings; i++) {
-    const phase = (time * (0.3 + i * 0.08) + i * 0.6) % 1;
-    const ringR = rx * (0.5 + phase * 1.8);
-    const alpha = (1 - phase) * 0.12 * sp.feedbackGain;
-    ctx.beginPath();
-    ctx.ellipse(cx, cy, ringR, ringR * (ry / rx), time * 0.05, 0, Math.PI * 2);
-    ctx.strokeStyle = `rgba(168,191,196,${alpha})`;
-    ctx.lineWidth = 0.5;
-    ctx.stroke();
+  for(let i=0;i<Math.floor(3+sp.feedbackGain*6);i++){
+    const phase=(time*(0.3+i*0.08)+i*0.6)%1;
+    ctx.beginPath();ctx.ellipse(cx,cy,rx*(0.5+phase*1.8),rx*(0.5+phase*1.8)*(ry/rx),time*0.05,0,Math.PI*2);
+    ctx.strokeStyle=`rgba(168,191,196,${(1-phase)*0.12*sp.feedbackGain})`;ctx.lineWidth=0.5;ctx.stroke();
   }
 
-  const filterAngle = mapRange(sp.filterCutoff, 200, 8000, 0, Math.PI * 2);
-  ctx.beginPath();
-  ctx.arc(cx, cy, rx * 1.25, -Math.PI / 2, -Math.PI / 2 + filterAngle);
-  ctx.strokeStyle = `rgba(107,143,113,0.4)`;
-  ctx.lineWidth = 1.5;
-  ctx.stroke();
+  const fAngle=mapRange(sp.filterCutoff,200,8000,0,Math.PI*2);
+  ctx.beginPath();ctx.arc(cx,cy,rx*1.25,-Math.PI/2,-Math.PI/2+fAngle);
+  ctx.strokeStyle='rgba(107,143,113,0.4)';ctx.lineWidth=1.5;ctx.stroke();
 
-  const spatRad = (sp.spatialDeg - 90) * Math.PI / 180;
-  const lineLen = rx * 0.9;
-  ctx.beginPath();
-  ctx.moveTo(cx, cy);
-  ctx.lineTo(cx + Math.cos(spatRad) * lineLen, cy + Math.sin(spatRad) * lineLen);
-  ctx.strokeStyle = `rgba(196,133,58,0.35)`;
-  ctx.lineWidth = 0.8;
-  ctx.stroke();
+  const dNorm=mapRange(sp.delayMs,200,800,0,1);
+  ctx.beginPath();ctx.arc(cx,cy,rx*(0.3+Math.sin(time*(1+dNorm*3))*0.1),0,Math.PI*2);
+  ctx.strokeStyle=`rgba(139,94,74,${0.2+dNorm*0.2})`;ctx.lineWidth=0.6;ctx.stroke();
 
-  const delayNorm = mapRange(sp.delayMs, 200, 800, 0, 1);
-  const pulseR = rx * (0.3 + Math.sin(time * (1 + delayNorm * 3)) * 0.1);
-  ctx.beginPath();
-  ctx.arc(cx, cy, pulseR, 0, Math.PI * 2);
-  ctx.strokeStyle = `rgba(139,94,74,${0.2 + delayNorm * 0.2})`;
-  ctx.lineWidth = 0.6;
-  ctx.stroke();
+  drawWindArrow(cx,cy,rx);
 
-  for (let p of particles) {
-    p.life += p.speed * 0.005;
-    if (p.life > p.maxLife) {
-      p.life = 0;
-      p.x = Math.random() * W;
-      p.y = Math.random() * H;
-    }
-    const windRad = (weather.windDir - 90) * Math.PI / 180;
-    const windStrength = weather.windSpeed * 0.008;
-    p.x += Math.cos(windRad) * windStrength + (Math.random() - 0.5) * 0.3;
-    p.y += Math.sin(windRad) * windStrength + (Math.random() - 0.5) * 0.3;
-    if (p.x < 0) p.x = W;
-    if (p.x > W) p.x = 0;
-    if (p.y < 0) p.y = H;
-    if (p.y > H) p.y = 0;
+  for(let b of boids){b.flock(boids);b.applyWind();b.update();b.edges(W,H);b.draw(time);}
 
-    const alpha = Math.sin(p.life / p.maxLife * Math.PI) * (p.isSalt ? 0.7 : 0.25);
-
-    if (p.isSalt) {
-      ctx.save();
-      ctx.translate(p.x, p.y);
-      ctx.rotate(time * 0.3);
-      ctx.strokeStyle = `rgba(232,228,220,${alpha})`;
-      ctx.lineWidth = 0.8;
-      ctx.beginPath();
-      ctx.moveTo(-p.size, 0); ctx.lineTo(p.size, 0);
-      ctx.moveTo(0, -p.size); ctx.lineTo(0, p.size);
-      ctx.stroke();
-      ctx.restore();
-    } else {
-      ctx.beginPath();
-      ctx.arc(p.x, p.y, p.size * 0.4, 0, Math.PI * 2);
-      ctx.fillStyle = `rgba(168,191,196,${alpha * 0.5})`;
-      ctx.fill();
-    }
-  }
-
-  const vigGrad = ctx.createRadialGradient(cx, cy, rx * 0.8, cx, cy, Math.max(W, H) * 0.8);
-  vigGrad.addColorStop(0, 'rgba(10,15,20,0)');
-  vigGrad.addColorStop(1, `rgba(10,15,20,${0.3 + (1 - sp.reverbSize) * 0.4})`);
-  ctx.fillStyle = vigGrad;
-  ctx.fillRect(0, 0, W, H);
-
+  const vg=ctx.createRadialGradient(cx,cy,rx*0.8,cx,cy,Math.max(W,H)*0.8);
+  vg.addColorStop(0,'rgba(10,15,20,0)');
+  vg.addColorStop(1,`rgba(10,15,20,${0.3+(1-sp.reverbSize)*0.4})`);
+  ctx.fillStyle=vg;ctx.fillRect(0,0,W,H);
   requestAnimationFrame(drawFrame);
 }
 drawFrame();
 
+// ─── UI ───────────────────────────────────────────────────
 function updateUI() {
-  const w = weather;
-  const sp = computeSoundParams(w);
+  const w=weather;
+  const sp=computeSoundParams(w);
 
-  document.getElementById('windSpeed').innerHTML = `${Math.round(w.windSpeed)}<span class="unit">km/h</span>`;
-  document.getElementById('humidity').innerHTML = `${Math.round(w.humidity)}<span class="unit">%</span>`;
-  document.getElementById('temperature').innerHTML = `${Math.round(w.temperature)}<span class="unit">°C</span>`;
-  document.getElementById('pressure').innerHTML = `${Math.round(w.pressure)}<span class="unit">hPa</span>`;
+  // wind speed
+  document.getElementById('windSpeed').innerHTML=
+    `${Math.round(w.windSpeedKt)}<span class="unit">kt</span><span class="unit-sep"> / </span>${w.windSpeedMs.toFixed(1)}<span class="unit">m/s</span>`;
 
-  document.getElementById('windBar').style.width = `${Math.min(100, w.windSpeed / 50 * 100)}%`;
-  document.getElementById('humidityBar').style.width = `${w.humidity}%`;
-  document.getElementById('tempBar').style.width = `${Math.min(100, (w.temperature / 45) * 100)}%`;
-  document.getElementById('pressureBar').style.width = `${Math.min(100, ((w.pressure - 980) / 50) * 100)}%`;
+  // temperature
+  document.getElementById('temperature').innerHTML=`${Math.round(w.temperature)}<span class="unit">°C</span>`;
 
-  const dirs = ['N','NNE','NE','ENE','E','ESE','SE','SSE','S','SSW','SW','WSW','W','WNW','NW','NNW'];
-  const dirName = dirs[Math.round(w.windDir / 22.5) % 16];
-  document.getElementById('windDir').textContent = dirName;
-  document.getElementById('compassNeedle').style.transform = `translateX(-50%) rotate(${w.windDir}deg)`;
+  // humidity
+  document.getElementById('humidity').innerHTML=`${Math.round(w.humidity)}<span class="unit">%</span>`;
+  document.getElementById('humidityBar').style.width=`${w.humidity}%`;
 
-  document.getElementById('mapGain').textContent = sp.feedbackGain.toFixed(3);
-  document.getElementById('mapFilter').textContent = Math.round(sp.filterCutoff) + ' Hz';
-  document.getElementById('mapDelay').textContent = Math.round(sp.delayMs) + ' ms';
-  document.getElementById('mapReverb').textContent = sp.reverbSize.toFixed(2);
-  document.getElementById('mapSpatial').textContent = Math.round(sp.spatialDeg) + '°';
+  // bars
+  document.getElementById('windBar').style.width=`${Math.min(100,w.windSpeedKt/30*100)}%`;
+  document.getElementById('tempBar').style.width=`${Math.min(100,(w.temperature/45)*100)}%`;
 
-  const isDoctor = w.windSpeed >= FREMANTLE_DOCTOR_THRESHOLD.minSpeed
-    && w.windDir >= FREMANTLE_DOCTOR_THRESHOLD.dirMin
-    && w.windDir <= FREMANTLE_DOCTOR_THRESHOLD.dirMax;
-  document.getElementById('doctorAlert').classList.toggle('active', isDoctor);
+  // compass
+  const dirs=['N','NNE','NE','ENE','E','ESE','SE','SSE','S','SSW','SW','WSW','W','WNW','NW','NNW'];
+  document.getElementById('windDir').textContent=dirs[Math.round(w.windDir/22.5)%16];
+  document.getElementById('compassNeedle').style.transform=`translateX(-50%) rotate(${w.windDir}deg)`;
 
-  const now = new Date().toLocaleTimeString('en-AU', { hour: '2-digit', minute: '2-digit' });
-  document.getElementById('statusText').textContent = `last updated ${now} · Fremantle, WA`;
+  // sound mapping
+  document.getElementById('mapGain').textContent=sp.feedbackGain.toFixed(3);
+  document.getElementById('mapFilter').textContent=Math.round(sp.filterCutoff)+' Hz';
+  document.getElementById('mapDelay').textContent=Math.round(sp.delayMs)+' ms';
+  document.getElementById('mapReverb').textContent=sp.reverbSize.toFixed(2);
+  document.getElementById('mapSpatial').textContent=Math.round(sp.spatialDeg)+'°';
+
+  // WebSocket → OSC bridge
+  sendOSC(sp);
+
+  // doctor
+  const isDoctor=w.windSpeedKt>=FREMANTLE_DOCTOR_THRESHOLD.minSpeed
+    &&w.windDir>=FREMANTLE_DOCTOR_THRESHOLD.dirMin
+    &&w.windDir<=FREMANTLE_DOCTOR_THRESHOLD.dirMax;
+  document.getElementById('doctorAlert').classList.toggle('active',isDoctor);
+
+  // storm flicker trigger
+  if (w.humidity >= 50) startFlicker();
+  else stopFlicker();
+
+  // last updated
+  const now=new Date();
+  const h=String(now.getHours()).padStart(2,'0');
+  const m=String(now.getMinutes()).padStart(2,'0');
+  document.getElementById('lastUpdated').textContent=`last updated ${h}h:${m}m`;
+  document.getElementById('statusText').textContent=`last updated ${h}h:${m}m · Fremantle, WA`;
 }
 
+// ─── FETCH ────────────────────────────────────────────────
 async function fetchWeather() {
   try {
-    const url = `https://api.openweathermap.org/data/2.5/weather?lat=${LAT}&lon=${LON}&appid=${API_KEY}&units=metric`;
+    const url = `https://api.open-meteo.com/v1/forecast?latitude=${LAT}&longitude=${LON}&current=temperature_2m,relative_humidity_2m,precipitation,wind_speed_10m,wind_direction_10m,surface_pressure&wind_speed_unit=ms&timezone=Australia%2FPerth`;
     const res = await fetch(url);
     const data = await res.json();
-    if (data.cod !== 200) throw new Error(data.message);
-    weather.windSpeed = (data.wind.speed || 0) * 3.6;
-    weather.windDir = data.wind.deg || 0;
-    weather.humidity = data.main.humidity;
-    weather.temperature = data.main.temp;
-    weather.pressure = data.main.pressure;
+    const c = data.current;
+    const ms = c.wind_speed_10m || 0;
+    const kmh = ms * 3.6;
+    weather.windSpeedMs = ms;
+    weather.windSpeedKmh = kmh;
+    weather.windSpeedKt = kmh / 1.852;
+    weather.windDir = c.wind_direction_10m || 0;
+    weather.humidity = c.relative_humidity_2m || 0;
+    weather.temperature = c.temperature_2m || 0;
+    weather.pressure = c.surface_pressure || 1013;
     document.getElementById('loadingOverlay').classList.add('hidden');
     updateUI();
-  } catch (e) {
-    useDemoData();
-  }
+  } catch(e) { useDemoData(); }
 }
 
 function useDemoData() {
+  const ms = 5 + Math.sin(Date.now()/120000)*2;
+  const kmh = ms * 3.6;
   weather = {
-    windSpeed: 18 + Math.sin(Date.now() / 120000) * 8,
-    windDir: 210 + Math.sin(Date.now() / 180000) * 20,
-    humidity: 65 + Math.sin(Date.now() / 90000) * 12,
-    temperature: 24 + Math.sin(Date.now() / 300000) * 4,
-    pressure: 1012 + Math.sin(Date.now() / 600000) * 5
+    windSpeedMs: ms,
+    windSpeedKmh: kmh,
+    windSpeedKt: kmh/1.852,
+    windDir: 210+Math.sin(Date.now()/180000)*20,
+    humidity: 65+Math.sin(Date.now()/90000)*12,
+    temperature: 24+Math.sin(Date.now()/300000)*4,
+    pressure: 1012+Math.sin(Date.now()/600000)*5
   };
   document.getElementById('loadingOverlay').classList.add('hidden');
   updateUI();
 }
 
+// storm flicker
+let flickerInterval = null;
+
+function startFlicker() {
+  if (flickerInterval) return;
+  flickerInterval = setInterval(() => {
+    if (weather.humidity < 50) { stopFlicker(); return; }
+    // 랜덤 간격으로 발동 (15~45초 중 random)
+    const flash = document.getElementById('stormFlash');
+    flash.style.animation = 'none';
+    flash.offsetHeight; // reflow
+    flash.style.animation = 'flicker 0.4s ease-out forwards';
+  }, 8000 + Math.random() * 20000);
+}
+
+function stopFlicker() {
+  clearInterval(flickerInterval);
+  flickerInterval = null;
+}
+
+// ─── WebSocket → OSC ──────────────────────────────────────
+let ws = null;
+let wsRetryTimer = null;
+
+function connectWS() {
+  try {
+    ws = new WebSocket('ws://localhost:8080');
+    ws.onopen = () => {
+      console.log('OSC bridge connected');
+      document.getElementById('statusText').style.color = 'rgba(107,143,113,0.8)';
+    };
+    ws.onclose = () => {
+      ws = null;
+      document.getElementById('statusText').style.color = '';
+      if (!wsRetryTimer) wsRetryTimer = setTimeout(() => { wsRetryTimer = null; connectWS(); }, 5000);
+    };
+    ws.onerror = () => ws.close();
+  } catch(e) {}
+}
+
+function sendOSC(sp) {
+  if (!ws || ws.readyState !== WebSocket.OPEN) return;
+  const msg = JSON.stringify({
+    '/organs/feedback_gain': sp.feedbackGain,
+    '/organs/filter_cutoff': Math.round(sp.filterCutoff),
+    '/organs/delay_ms':      Math.round(sp.delayMs),
+    '/organs/reverb_size':   sp.reverbSize,
+    '/organs/spatial_deg':   Math.round(sp.spatialDeg)
+  });
+  ws.send(msg);
+}
+
+connectWS();
+
 fetchWeather();
-setInterval(fetchWeather, UPDATE_INTERVAL);
+setInterval(fetchWeather,UPDATE_INTERVAL);
 </script>
 </body>
 </html>
