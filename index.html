@@ -12,7 +12,6 @@
     --brine: #a8bfc4;
     --rust: #8b5e4a;
     --deep: #0a0f14;
-    --fog: #c2cdd4;
     --kelp: #2d4a3e;
     --corrosion: #6b8f71;
     --amber: #c4853a;
@@ -92,7 +91,25 @@
     overflow: hidden;
   }
 
-  canvas { display: block; width: 100%; height: 100%; }
+  .map-bg {
+    position: absolute;
+    inset: 0;
+    background-image: url('https://upload.wikimedia.org/wikipedia/commons/thumb/6/6e/Fremantle_map053_May_1914.jpg/1280px-Fremantle_map053_May_1914.jpg');
+    background-size: cover;
+    background-position: center;
+    opacity: 0.06;
+    filter: sepia(100%) grayscale(30%);
+    mix-blend-mode: screen;
+    z-index: 0;
+  }
+
+  canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+    position: relative;
+    z-index: 1;
+  }
 
   .data-panel {
     padding: 2rem 2rem 1rem;
@@ -292,6 +309,7 @@
 <div class="main">
 
   <div class="canvas-zone">
+    <div class="map-bg"></div>
     <div class="loading-overlay" id="loadingOverlay">
       <div class="loading-text">reading the air…</div>
     </div>
@@ -605,7 +623,6 @@ async function fetchWeather() {
     document.getElementById('loadingOverlay').classList.add('hidden');
     updateUI();
   } catch (e) {
-    console.warn('API fetch failed:', e);
     useDemoData();
   }
 }
