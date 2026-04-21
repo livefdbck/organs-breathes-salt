@@ -585,6 +585,9 @@ class Boid {
 function initBoids() {
   boids=[];
   for(let i=0;i<BOID_COUNT;i++) boids.push(new Boid(canvas.width,canvas.height));
+  // salt crystal 정확히 38개로 고정
+  const saltCount = 38;
+  boids.forEach((b, i) => { b.isSalt = i < saltCount; });
 }
 initBoids();
 
@@ -608,10 +611,12 @@ function drawWindArrow(cx,cy,rx) {
 }
 
 let time=0;
+let frameCount=0;
 function drawFrame() {
   const sp=computeSoundParams(weather);
   const W=canvas.width,H=canvas.height;
   time+=0.008;
+  frameCount++;
   ctx.fillStyle='rgba(10,15,20,0.18)';ctx.fillRect(0,0,W,H);
   const cx=W*0.5,cy=H*0.5;
   const breathe=Math.sin(time*0.6)*0.5+0.5;
@@ -651,10 +656,13 @@ function drawFrame() {
 
   for(let b of boids){b.flock(boids);b.applyWind();b.update();b.edges(W,H);b.draw(time);}
 
+  if(frameCount % 3 === 0) sendSaltPositions();
+
   const vg=ctx.createRadialGradient(cx,cy,rx*0.8,cx,cy,Math.max(W,H)*0.8);
   vg.addColorStop(0,'rgba(10,15,20,0)');
   vg.addColorStop(1,`rgba(10,15,20,${0.3+(1-sp.reverbSize)*0.4})`);
   ctx.fillStyle=vg;ctx.fillRect(0,0,W,H);
+
   requestAnimationFrame(drawFrame);
 }
 drawFrame();
@@ -787,6 +795,19 @@ function connectWS() {
     };
     ws.onerror = () => ws.close();
   } catch(e) {}
+}
+
+function sendSaltPositions() {
+  if (!ws || ws.readyState !== WebSocket.OPEN) return;
+  const W = canvas.width, H = canvas.height;
+  const saltBoids = boids.filter(b => b.isSalt);
+  const msg = {};
+  msg['/organs/salt/count'] = saltBoids.length;
+  saltBoids.forEach((b, i) => {
+    msg[`/organs/salt/${i}/x`] = parseFloat((b.x / W).toFixed(4));
+    msg[`/organs/salt/${i}/y`] = parseFloat((b.y / H).toFixed(4));
+  });
+  ws.send(JSON.stringify(msg));
 }
 
 function sendOSC(sp) {
